@@ -12,7 +12,7 @@
       padding: 0;
       width: 100%;
       height: 100%;
-      background-color: #F2F5F9;
+      background-color: #0B1726;
       overflow: hidden; /* Mencegah scroll ganda */
     }
 
@@ -28,10 +28,66 @@
       width: 100%;
       height: 100%;
       border: none;
+      background: #F2F5F9;
+    }
+
+    /* ---------- Video pembuka ---------- */
+    #intro {
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #0B1726;
+      opacity: 1;
+      transition: opacity .45s ease;
+    }
+    #intro.is-leaving { opacity: 0; pointer-events: none; }
+    #intro[hidden] { display: none; }
+
+    #introVideo {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;   /* ganti ke "cover" jika ingin memenuhi layar */
+      background: #0B1726;
+    }
+
+    .intro-btn {
+      position: absolute;
+      padding: 9px 16px;
+      font: 600 13px/1 "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+      color: #fff;
+      background: rgba(255, 255, 255, .12);
+      border: 1px solid rgba(255, 255, 255, .22);
+      border-radius: 999px;
+      cursor: pointer;
+      -webkit-backdrop-filter: blur(8px);
+      backdrop-filter: blur(8px);
+    }
+    .intro-btn:hover { background: rgba(255, 255, 255, .2); }
+    .intro-btn:focus-visible { outline: 2px solid #D6A85F; outline-offset: 2px; }
+
+    #introSkip  { right: 20px; bottom: calc(24px + env(safe-area-inset-bottom, 0px)); }
+    #introSound { left: 20px;  bottom: calc(24px + env(safe-area-inset-bottom, 0px)); }
+
+    #introBar {
+      position: absolute;
+      left: 0;
+      bottom: 0;
+      height: 3px;
+      width: 0;
+      background: #D6A85F;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      #intro { transition: none; }
     }
   </style>
 </head>
 <body>
+
+  <!-- Aplikasi dimuat di belakang video, jadi saat video selesai aplikasi sudah siap -->
   <div class="iframe-container">
     <iframe
       id="app"
@@ -41,5 +97,107 @@
       allow="fullscreen; camera; microphone; display-capture; geolocation">
     </iframe>
   </div>
+
+  <!-- Video pembuka -->
+  <div id="intro" role="dialog" aria-label="Video pembuka" hidden>
+    <video id="introVideo" muted playsinline preload="auto"
+           poster="intro-poster.jpg">
+      <source src="intro.mp4" type="video/mp4">
+    </video>
+    <button id="introSound" class="intro-btn" type="button" hidden>Suara: mati</button>
+    <button id="introSkip"  class="intro-btn" type="button">Lewati &rsaquo;</button>
+    <div id="introBar"></div>
+  </div>
+
+  <script>
+    (function () {
+      /* =======================  PENGATURAN  ======================= */
+      var MODE        = 'daily';   // 'always' = tiap dibuka | 'session' = sekali per sesi tab | 'daily' = sekali sehari
+      var MAX_WAIT_MS = 20000;      // batas aman: jika video macet, langsung masuk ke aplikasi
+      /* ============================================================ */
+
+      var intro = document.getElementById('intro');
+      var video = document.getElementById('introVideo');
+      var skip  = document.getElementById('introSkip');
+      var sound = document.getElementById('introSound');
+      var bar   = document.getElementById('introBar');
+      var done  = false;
+
+      function todayKey() {
+        var d = new Date();
+        return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate();
+      }
+
+      function alreadySeen() {
+        try {
+          if (MODE === 'session') return sessionStorage.getItem('introSeen') === '1';
+          if (MODE === 'daily')   return localStorage.getItem('introSeenDay') === todayKey();
+        } catch (e) { /* storage tidak tersedia: anggap belum pernah */ }
+        return false;
+      }
+
+      function markSeen() {
+        try {
+          if (MODE === 'session') sessionStorage.setItem('introSeen', '1');
+          if (MODE === 'daily')   localStorage.setItem('introSeenDay', todayKey());
+        } catch (e) {}
+      }
+
+      function shouldSkipIntro() {
+        var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+        var saver  = navigator.connection && navigator.connection.saveData;
+        return reduce || saver || alreadySeen();
+      }
+
+      function finish() {
+        if (done) return;
+        done = true;
+        markSeen();
+        clearTimeout(failSafe);
+        try { video.pause(); } catch (e) {}
+        intro.classList.add('is-leaving');
+        setTimeout(function () {
+          intro.hidden = true;
+          video.removeAttribute('src');
+          video.load();                       // lepaskan memori video
+          var app = document.getElementById('app');
+          if (app) app.focus();
+        }, 480);
+      }
+
+      if (shouldSkipIntro()) { return; }       // intro tetap tersembunyi
+
+      intro.hidden = false;
+      var failSafe = setTimeout(finish, MAX_WAIT_MS);
+
+      video.addEventListener('ended', finish);
+      video.addEventListener('error', finish);                // file tidak ada / format tidak didukung
+      video.querySelector('source').addEventListener('error', finish);
+      skip.addEventListener('click', finish);
+      document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape') finish();
+      });
+
+      video.addEventListener('timeupdate', function () {
+        if (video.duration) bar.style.width = (video.currentTime / video.duration * 100) + '%';
+      });
+
+      // Video punya suara? Tampilkan tombol untuk menyalakannya (autoplay hanya boleh dalam keadaan bisu)
+      video.addEventListener('loadedmetadata', function () {
+        var hasAudio = video.mozHasAudio ||
+                       Boolean(video.webkitAudioDecodedByteCount) ||
+                       (video.audioTracks && video.audioTracks.length);
+        if (hasAudio) sound.hidden = false;
+      });
+      sound.addEventListener('click', function () {
+        video.muted = !video.muted;
+        sound.textContent = video.muted ? 'Suara: mati' : 'Suara: nyala';
+      });
+
+      var p = video.play();
+      if (p && p.catch) p.catch(finish);        // autoplay diblokir browser -> langsung masuk
+    })();
+  </script>
+
 </body>
 </html>
