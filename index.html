@@ -134,12 +134,12 @@
   <!-- Pop up video -->
   <div id="intro" role="dialog" aria-modal="true" aria-label="Video pembuka">
     <div class="intro-card">
-      <video id="introVideo" muted playsinline preload="auto">
+      <video id="introVideo" playsinline preload="auto">
         <source src="intro.mp4" type="video/mp4">
       </video>
       <div class="intro-bar">
         <div id="introBar"></div>
-        <button id="introSound" class="intro-btn" type="button" hidden>Suara: mati</button>
+        <button id="introSound" class="intro-btn" type="button">Nyalakan suara</button>
         <button id="introClose" class="intro-btn" type="button">Tutup &times;</button>
       </div>
     </div>
@@ -232,23 +232,34 @@
         if (video.duration) bar.style.width = (video.currentTime / video.duration * 100) + '%';
       });
 
-      video.addEventListener('loadedmetadata', function () {
-        // Video punya suara? Tampilkan tombol untuk menyalakannya (autoplay hanya boleh dalam keadaan bisu)
-        var hasAudio = video.mozHasAudio ||
-                       Boolean(video.webkitAudioDecodedByteCount) ||
-                       (video.audioTracks && video.audioTracks.length);
-        if (hasAudio) sound.hidden = false;
-        openPopup();
-      });
+      video.addEventListener('loadedmetadata', openPopup);
       if (video.readyState >= 1) openPopup();               // metadata sudah ada (misalnya dari cache)
+
+      // Label tombol selalu mengikuti keadaan suara yang sebenarnya
+      function updateSoundLabel() {
+        sound.textContent = video.muted ? 'Nyalakan suara' : 'Matikan suara';
+      }
+      video.addEventListener('volumechange', updateSoundLabel);
 
       sound.addEventListener('click', function () {
         video.muted = !video.muted;
-        sound.textContent = video.muted ? 'Suara: mati' : 'Suara: nyala';
+        if (!video.muted && video.volume === 0) video.volume = 1;
       });
 
+      // Coba putar BERSUARA dulu. Jika browser menolak (kebijakan autoplay),
+      // putar tanpa suara dan biarkan pengguna menyalakannya lewat tombol.
+      video.muted = false;
+      updateSoundLabel();
       var p = video.play();
-      if (p && p.catch) p.catch(finish);        // autoplay diblokir browser -> langsung masuk
+      if (p && p.catch) {
+        p.catch(function () {
+          if (done) return;
+          video.muted = true;
+          updateSoundLabel();
+          var q = video.play();
+          if (q && q.catch) q.catch(finish);    // tetap gagal -> langsung masuk ke aplikasi
+        });
+      }
     })();
   </script>
 
