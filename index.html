@@ -2,24 +2,25 @@
 <html lang="id">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>LOGBOOK TTSURABAYA 01</title>
   <link rel="icon" type="image/png" sizes="64x64" href="logo.png">
   <meta name="theme-color" content="#0B1726">
+  <meta name="color-scheme" content="light">
   <style>
     html, body {
       margin: 0;
       padding: 0;
       width: 100%;
       height: 100%;
-      background-color: #F2F5F9;
-      overflow: hidden; /* Mencegah scroll ganda */
+      background-color: #0B1726;   /* samakan dengan warna gelap aplikasi */
+      overflow: hidden;            /* Mencegah scroll ganda */
     }
 
+    /* Menempel ke seluruh layar, tidak bergantung pada tinggi 100% / dvh */
     .iframe-container {
-      width: 100%;
-      height: 100%;
-      height: 100dvh; /* dvh agar pas di mobile browser */
+      position: fixed;
+      inset: 0;
       overflow: hidden;
     }
 
@@ -27,7 +28,7 @@
       display: block;
       width: 100%;
       height: 100%;
-      border: none;
+      border: 0;
     }
 
     /* ---------- Pop up video ---------- */
@@ -39,6 +40,8 @@
       align-items: center;
       justify-content: center;
       padding: 16px;
+      padding-top: max(16px, env(safe-area-inset-top));
+      padding-bottom: max(16px, env(safe-area-inset-bottom));
       box-sizing: border-box;
       background: rgba(8, 16, 28, .62);
       -webkit-backdrop-filter: blur(6px);
