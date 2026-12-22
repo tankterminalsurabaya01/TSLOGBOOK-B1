@@ -163,7 +163,7 @@
   <script>
     (function () {
       /* =======================  PENGATURAN  ======================= */
-      var MODE        = 'always';   // 'always' | 'session' | 'daily'
+      var MODE        = 'once';     // 'once' | 'always' | 'session' | 'daily'
       var MAX_WAIT_MS = 20000;      // batas aman jika video tidak kunjung berjalan
       /* ============================================================ */
 
@@ -184,6 +184,7 @@
 
       function alreadySeen() {
         try {
+          if (MODE === 'once')    return localStorage.getItem('introSeenOnce') === '1';
           if (MODE === 'session') return sessionStorage.getItem('introSeen') === '1';
           if (MODE === 'daily')   return localStorage.getItem('introSeenDay') === todayKey();
         } catch (e) {}
@@ -192,6 +193,7 @@
 
       function markSeen() {
         try {
+          if (MODE === 'once')    localStorage.setItem('introSeenOnce', '1');
           if (MODE === 'session') sessionStorage.setItem('introSeen', '1');
           if (MODE === 'daily')   localStorage.setItem('introSeenDay', todayKey());
         } catch (e) {}
