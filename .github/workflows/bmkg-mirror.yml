@@ -1,0 +1,32 @@
+name: bmkg-mirror
+
+on:
+  schedule:
+    - cron: '17 */3 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  mirror:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Ambil data BMKG
+        run: |
+          mkdir -p data
+          curl --fail --silent --show-error --retry 3 \
+            -H "Accept: application/json" \
+            -o /tmp/XO007.json \
+            https://dataweb.bmkg.go.id/maritim/fisp/multi-api/pelabuhan/XO007.json
+          python3 -m json.tool /tmp/XO007.json > /dev/null
+          mv /tmp/XO007.json data/XO007.json
+
+      - name: Simpan jika berubah
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/XO007.json
+          git diff --cached --quiet || (git commit -m "Update data BMKG" && git push)
